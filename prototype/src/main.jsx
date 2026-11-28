@@ -2,6 +2,7 @@ import React, {useState, useEffect, useLayoutEffect, useRef, useMemo} from 'reac
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import {MotionPage,AnimatedCount,TiltCard,ReportStack,LogoMark,motion} from './components/motion';
+import {PanelLeftClose,PanelLeftOpen} from 'lucide-react';
 import {LayoutDashboard, Route, BookOpen, Network, Sparkles, Settings, ArrowUpRight, ArrowRight, ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Minus, RotateCcw, X, Check, CheckCheck, Copy, Download, Code2, BriefcaseBusiness, Lightbulb, MessageCircle, CalendarDays, CircleHelp, ExternalLink, Link2, Monitor, Sun, Moon, SlidersHorizontal, ArrowLeft, Clock3, FileText, MoreHorizontal, Command, Layers, Activity, PlugZap} from 'lucide-react';
 import {AnimatedThemeToggler} from './components/animated-theme-toggler';
 import {RECORDS, RECORD_MAP, REPORTS, SKILLS, reportMarkdown} from './data';
@@ -11,6 +12,7 @@ import {EvidenceGraph} from './components/evidence-graph';
 import './styles.css';
 import './refinements.css';
 import './motion.css';
+import './sidebar.css';
 
 const NAV=[['overview','总览',LayoutDashboard],['journey','成长轨迹',Route],['weekly','周报档案',BookOpen],['graph','能力图谱',Network],['insights','成长洞察',Sparkles],['settings','设置',Settings]];
 const NOW='2026-11-28';
@@ -31,6 +33,7 @@ function Empty({text='没有找到相关内容',onReset}){return <div className=
 
 function App(){
  const [page,setPage]=useState(()=>NAV.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'overview');
+ const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>read('sidebar-collapsed',false)===true);
  const [themeChoice,setThemeChoice]=useState(()=>{try{return localStorage.getItem('trajectory:theme:v1')||'light'}catch{return 'light'}});
  const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
  const theme=themeChoice==='system'?(systemDark?'dark':'light'):themeChoice;
@@ -54,16 +57,17 @@ function App(){
  const openReport=id=>{setSelectedReport(id);go('weekly')};
  const openSkill=name=>{setGraphFocus(SKILLS.find(s=>s.name===name)?.id||'backend');go('graph')};
  const saveGoal=()=>{write('goal',goal);setSavedGoal(goal);notify('成长方向已保存在此浏览器')};
+ const toggleSidebar=()=>{const next=!sidebarCollapsed;setSidebarCollapsed(next);write('sidebar-collapsed',next)};
  const context={go,openRecord,openDay,openReport,openSkill,graphFocus,notify,period,setPeriod,customRange,setCustomRange,modal,setModal,goal,setGoal,savedGoal,saveGoal,theme,themeChoice,changeTheme,selectedReport,setSelectedReport,journeyDate,setJourneyDate};
- return <div className="app-shell"><a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>跳转到内容</a>
-  <aside className="sidebar">
-   <button className="brand" onClick={()=>go('overview')} aria-label="Trajectory 首页"><LogoMark/><span>trajectory<span className="brand-period">.</span></span></button>
+ return <div className={`app-shell${sidebarCollapsed?' sidebar-collapsed':''}`}><a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>跳转到内容</a>
+  <aside className="sidebar" id="desktop-sidebar" aria-label="侧栏">
+   <button className="brand" onClick={()=>go('overview')} aria-label="Trajectory 首页"><LogoMark/><span className="brand-wordmark">trajectory<span className="brand-period">.</span></span></button>
    <div className="workspace-switch"><span className="workspace-avatar">E</span><span><b>演示空间</b></span><ChevronDown size={14}/></div>
 
-   <nav aria-label="主导航">{NAV.map(([id,label,Icon],i)=><button className={`nav-item ${page===id?'active':''} ${id==='settings'?'settings-nav':''}`} key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={18}/><span>{label}</span>{page===id?<motion.span className="nav-selection" layoutId="navigation-selection" transition={{type:"spring",stiffness:430,damping:36}}/>:null}{id==='weekly'?<span className="nav-count">4</span>:null}{page===id?<span className="active-dot"/>:null}</button>)}</nav>
-   <div className="sidebar-bottom"><div className="sync-card"><div className="sync-orbit"><PlugZap size={17}/></div><div><b>Agent 接入</b><span>2 个示例连接</span></div><span className="status-dot"/></div><div className="profile"><span className="avatar">E</span><div><b>Demo</b><span>个人空间</span></div><button aria-label="打开设置" className="icon-button" onClick={()=>go('settings')}><MoreHorizontal size={19}/></button></div></div>
+   <nav aria-label="主导航">{NAV.map(([id,label,Icon])=><Hint key={id} content={id==='weekly'?`${label} · 4 份`:label} side="right" disabled={!sidebarCollapsed}><button className={`nav-item ${page===id?'active':''} ${id==='settings'?'settings-nav':''}`} aria-label={label} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={18}/><span className="nav-label">{label}</span>{page===id?<motion.span className="nav-selection" layoutId="navigation-selection" transition={{type:"spring",stiffness:430,damping:36}}/>:null}{id==='weekly'?<span className="nav-count">4</span>:null}{page===id?<span className="active-dot"/>:null}</button></Hint>)}</nav>
+   <div className="sidebar-bottom"><Hint content="Agent 接入 · 2 个示例连接" side="right" disabled={!sidebarCollapsed}><button className="sync-card" aria-label="Agent 接入" onClick={()=>go('settings')}><span className="sync-orbit"><PlugZap size={17}/></span><span className="sync-copy"><b>Agent 接入</b><span>2 个示例连接</span></span><span className="status-dot"/></button></Hint><div className="profile"><span className="avatar">E</span><div><b>Demo</b><span>个人空间</span></div><Hint content="个人空间设置" side="right" disabled={!sidebarCollapsed}><button aria-label="打开设置" className="icon-button" onClick={()=>go('settings')}>{sidebarCollapsed?<span className="avatar">E</span>:<MoreHorizontal size={19}/>}</button></Hint></div></div>
   </aside>
-  <div className="main-shell"><header className="topbar"><div className="breadcrumb">我的空间 <ChevronRight size={12}/><span>{NAV.find(n=>n[0]===page)?.[1]}</span></div><div className="topbar-right"><Hint content="演示数据；偏好和补充保存在当前浏览器。"><button className="demo-indicator" aria-label="演示数据说明"><span/>演示</button></Hint><span className="topbar-divider"/><AnimatedThemeToggler className="icon-button theme-toggle" theme={theme} onThemeChange={changeTheme} aria-label={theme==='dark'?'切换浅色主题':'切换深色主题'} title={theme==='dark'?'切换浅色主题':'切换深色主题'} duration={480}/><span className="small-avatar">E</span></div></header>
+  <div className="main-shell"><header className="topbar"><div className="topbar-left"><Hint content={sidebarCollapsed?'展开侧栏':'收起侧栏'} side="bottom"><button className="icon-button sidebar-toggle" aria-label={sidebarCollapsed?'展开侧栏':'收起侧栏'} aria-expanded={!sidebarCollapsed} aria-controls="desktop-sidebar" onClick={toggleSidebar}>{sidebarCollapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button></Hint><span className="sidebar-trigger-divider"/><div className="breadcrumb">我的空间 <ChevronRight size={12}/><span>{NAV.find(n=>n[0]===page)?.[1]}</span></div></div><div className="topbar-right"><Hint content="演示数据；偏好和补充保存在当前浏览器。"><button className="demo-indicator" aria-label="演示数据说明"><span/>演示</button></Hint><span className="topbar-divider"/><AnimatedThemeToggler className="icon-button theme-toggle" theme={theme} onThemeChange={changeTheme} aria-label={theme==='dark'?'切换浅色主题':'切换深色主题'} title={theme==='dark'?'切换浅色主题':'切换深色主题'} duration={480}/><span className="small-avatar">E</span></div></header>
    <MotionPage className="page-content" id="main-content" tabIndex={-1} key={page}>{page==='overview'?<Overview {...context}/>:page==='journey'?<Journey {...context}/>:page==='weekly'?<Weekly {...context}/>:page==='graph'?<Graph {...context}/>:page==='insights'?<Insights {...context}/>:<Preferences {...context}/>}</MotionPage>
   </div>
   {detail?<RecordDrawer record={detail} onClose={()=>setDetail(null)} onNavigate={go} notify={notify}/>:null}

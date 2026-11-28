@@ -1,0 +1,30 @@
+.app-shell{--sidebar-width:216px}
+.app-shell>.sidebar{width:var(--sidebar-width);overflow-x:hidden;transition:width .22s cubic-bezier(.22,1,.36,1),padding .22s cubic-bezier(.22,1,.36,1)}
+.app-shell>.main-shell{margin-left:var(--sidebar-width);transition:margin-left .22s cubic-bezier(.22,1,.36,1)}
+.app-shell>.skip-link{left:calc(var(--sidebar-width) + 14px)}
+.app-shell>.toast{left:calc(50% + var(--sidebar-width)/2)}
+.brand-wordmark,.nav-label,.sync-copy{white-space:nowrap}
+.topbar-left{display:flex;align-items:center;gap:14px;min-width:0}
+.sidebar-toggle{flex-shrink:0;color:var(--muted)}
+.sidebar-toggle:hover{color:var(--accent);background:var(--accent-faint)}
+.sidebar-trigger-divider{height:16px;width:1px;background:var(--border);flex-shrink:0}
+.sync-card{width:100%;text-align:left;border-radius:8px}
+.sync-card:hover .sync-orbit{color:var(--accent);border-color:var(--accent-line)}
+.sync-card>.sync-copy{display:flex;flex:1;flex-direction:column;gap:5px}
+.sync-card>.sync-orbit{flex-shrink:0}
+.sync-card .sync-copy>span{color:var(--muted);font-size:10px}
+@media(max-width:1180px){.app-shell{--sidebar-width:196px}}
+.app-shell.sidebar-collapsed{--sidebar-width:72px}
+.sidebar-collapsed>.sidebar{padding-inline:12px}
+.sidebar-collapsed .brand{width:48px;height:60px;justify-content:center;gap:0;padding:0 0 26px;flex-shrink:0}
+.sidebar-collapsed .brand-wordmark,.sidebar-collapsed .nav-label,.sidebar-collapsed .nav-count{display:none}
+.sidebar-collapsed .workspace-switch{width:48px;justify-content:center;padding-inline:0;gap:0}
+.sidebar-collapsed .workspace-switch>span:nth-child(2),.sidebar-collapsed .workspace-switch>svg{display:none}
+.sidebar-collapsed .nav-item{padding-inline:0;justify-content:center;gap:0}
+.sidebar-collapsed .nav-item>.active-dot{position:absolute;right:6px;top:8px;width:3px;height:3px;margin:0}
+.sidebar-collapsed .sync-card{justify-content:center;padding-inline:0}
+.sidebar-collapsed .sync-copy,.sidebar-collapsed .sync-card>.status-dot{display:none}
+.sidebar-collapsed .profile{justify-content:center;padding-inline:0;gap:0}
+.sidebar-collapsed .profile>.avatar,.sidebar-collapsed .profile>div{display:none}
+.sidebar-collapsed .profile>.icon-button{width:34px;height:34px}
+@media(prefers-reduced-motion:reduce){.app-shell>.sidebar,.app-shell>.main-shell{transition:none}}
