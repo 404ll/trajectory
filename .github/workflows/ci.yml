@@ -1,4 +1,4 @@
-name: 原型构建
+name: 应用检查
 
 on:
   push:
@@ -19,4 +19,34 @@ jobs:
           cache: npm
           cache-dependency-path: prototype/package-lock.json
       - run: npm --prefix prototype ci
+      - run: npm run build:prototype
+  application:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: trajectory
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: trajectory_test
+        ports:
+          - 55438:5432
+        options: >-
+          --health-cmd "pg_isready -U trajectory -d trajectory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://trajectory:local_test_only@127.0.0.1:55438/trajectory_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:integration
       - run: npm run build

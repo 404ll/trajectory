@@ -1,114 +1,65 @@
-# 技术方案草案
+# 当前架构 · MVP
 
-状态：建议，尚未创建正式应用、数据库、身份服务或模型资源。这里确定模块边界和验收方式，具体供应商另行决策。
+2026-11-28 根据本轮已评审目标实施。本文替代先前关于模型 API、GenerationJob / Worker 和定时周报的草案；没有创建云资源或部署。完整检查边界见 IMPLEMENTATION_STATUS.md。
 
-## 1. 推荐起点
+## 模块与调用链
 
-采用 TypeScript 的 Next.js App Router 单体应用：Web、服务端接口和领域服务先放在一个应用里，避免首版维护多个部署。数据库建议 PostgreSQL，迁移与类型映射建议 Drizzle；输入使用运行时 schema 校验。MCP 作为同一领域服务的适配层，避免维护第二套写入逻辑。
+TypeScript + Next.js App Router 模块化单体，目标 Vercel。Neon 提供目标 PostgreSQL 与候选 Managed Better Auth（含 OAuth Provider beta）；Drizzle 管理访问和迁移。开发测试可用隔离本地 PostgreSQL。原型单独位于 prototype/。
 
-这是基于项目规模的方案建议。现有 React/Vite 原型保留在 `prototype/`；正式应用待技术方向确认后放入 `app/`、`src/` 等标准目录。当前不建立空的微服务或复杂 monorepo。
+- Web Server Component / Web API：`webPrincipal` 校验服务端会话与固定主人、Google 绑定，再调用 `TrajectoryService`。
+- MCP `/mcp`：官方 Web Standard Streamable HTTP transport，每请求独立 server/transport，无需服务器进程内会话。三个工具调用相同 TrajectoryService。
+- MCP 授权：Neon issuer JWKS + jose 校验签名、issuer、精确 MCP resource audience、时效、主体和 client_id；数据库逻辑接入再次校验停用与业务权限。
+- 领域服务：校验、幂等、行锁、不可变版本、快照、周报引用和聚合；事务提交成功才返回 persisted。
+- PostgreSQL：唯一约束、复合外键、不可变历史触发器、事务。内存和本地文件只用于测试 / UI 偏好，不替代持久化。
 
-| 层 | 职责 |
+一个个人实例、一位主人。`OWNER_USER_ID` 来自维护者人工配置的 Neon 用户 ID，数据库工作区 `personal` 绑定该主体。初始化不会接受首个访客身份，配置与数据库主人不一致时拒绝。所有查询和写入经数据库工作区与主体核对。工具参数不接受 owner/user/connectionId。
+
+## 数据模型
+
+| 表 | 职责 |
 | --- | --- |
-| Web | 展示、筛选、补充、触发生成、授权状态 |
-| HTTP / MCP 适配器 | 认证、输入校验、调用领域服务、错误映射 |
-| 领域服务 | 幂等写入、来源保存、标签关联、周报版本 |
-| 存储层 | 事务、权限过滤、迁移和聚合查询 |
-| 后台任务 | 周报生成、重试、未来的定时任务 |
+| workspaces | 固定主人和 IANA 时区，非公开多租户注册 |
+| projects | 主人命名项目；经历可未归类 |
+| connections | issuer + subject + OAuth client_id 唯一逻辑接入，名称、业务权限、停用时间；无明文令牌 |
+| experiences | 稳定经历 ID、当前版本、首次接收时间 |
+| experience_versions | 不可变结构化版本、发生时间、项目、用户/Agent 参与、来源事件、标签、阶段、可空时长、修改主体和接入 |
+| evidence | 绑定不可变经历版本的必要来源摘录 / 可选 URL |
+| annotations | 用户补充的追加历史，与来源摘录独立 |
+| receipts | 工作区 + 接入/网页主体 + 工具 + submissionId 唯一，规范化 payload hash 和持久化回执 |
+| snapshots | 24 小时整周读取快照，固定版本与补充 ID 清单 |
+| reports / report_versions | 周期 + 时区唯一报告，历史正文、引用、输入清单、整理规则、主体、区间与版本 |
+| report_inputs | 报告版本到经历版本的复合外键，不依赖临时快照生存期 |
 
-UI 不直接访问数据库；MCP 与 HTTP 入口均使用服务端解析的主体身份。
+经历与报告的当前版本使用延迟复合外键，在事务提交时确认版本属于该实体。历史版本、证据、补充与 report_inputs 禁止 UPDATE / DELETE；用户更正追加版本或补充。迁移从空库执行并测试。触发器和延迟外键是迁移中的显式 SQL，修改时保留。
 
-## 2. 第一条记录链路
+## 写入与并发
 
-```text
-获授权的 Agent / 客户端
-        ↓ record_experience
-MCP 适配器 → 鉴权与 schema 校验
-        ↓
-记录服务 → 幂等检查 → 事务保存经历、来源和证据关联
-        ↓                 ↓
-持久化回执          Web 查询 / 统计
-```
+`record_experience`、用户补充、项目写入和 `save_weekly_report` 都使用数据库事务。相同提交的事务 advisory lock 在检查回执前串行化并发重放；已有相同 hash 返回既有回执，异内容 409。回执和业务数据同事务提交，失败一起回滚。
 
-建议结果结构：
+更正经历先锁经历行，比较 knownVersionId；基于旧版的第二次并发修改返回 VERSION_CONFLICT。周报按工作区 / 周 / 时区锁定，重新保存比较 knownReportVersionId。接入行共享锁与停用更新锁串行化，停用返回后后续请求（包括重放）都拒绝。
 
-```json
-{
-  "recordId": "example-record-id",
-  "persisted": true,
-  "deduplicated": false
-}
-```
+幂等标识不是语义去重。不同 submissionId、不同接入提交相似内容仍可能新增；不按标题自动合并。
 
-只有事务提交成功才返回 `persisted: true`。超时重试必须复用同一个外部事件标识。相同标识且不同 payload 返回冲突，不能默默覆盖。
+## 整周材料与周报
 
-## 3. 建议模型
+使用 Temporal 按用户 IANA 时区计算当地周一零点至下周一零点 `[start,end)`，不固定假设 168 小时。快照事务采用 repeatable read，按 occurredAt + experienceId 稳定排序，保存当前经历版本和当时的补充 ID。续页使用同一 snapshotId 和 offset；晚到经历、更正发生时间和新增补充不会改写快照，下一轮可见。
 
-| 实体 | 关键字段与约束 |
-| --- | --- |
-| Workspace | id、owner、timezone；首版一个用户一个个人空间 |
-| Connection | workspace、客户端名称、授权主体、权限、撤销时间；不保存明文令牌 |
-| Experience | id、workspace、type、title、summary、occurredAt、receivedAt、durationMinutes（可空）、source、connectionId、externalEventId、payloadHash |
-| Evidence | experience、来源类型、可选 URI、选定摘录；不默认存会话全文 |
-| Annotation | experience、用户补充、更新时间；与来源独立 |
-| Concept | workspace、名称、kind（能力/知识）、规范化键 |
-| ExperienceConcept | experience、concept、来源/规则版本、validFrom、validTo |
-| ConceptRelation | from、to、kind、证据引用、validFrom、validTo |
-| GoalVersion | workspace、正文、effectiveFrom；方向变化不重写历史 |
-| WeeklyReport | workspace、当地周期起止日、timezone、latestVersion |
-| ReportVersion | report、version、状态、Markdown、结构化内容、输入记录版本、生成配置标识、时间 |
-| GenerationJob | report、状态、尝试次数、错误码、租约/截止时间、输入版本 |
+单周上限 10,000 段经历，单页 1–50；快照 24 小时有效。保存周报必须提交完整 inputVersionIds，引用经历/证据/补充均须存在于快照。报告复制 manifest、周期绝对范围和结构化输入外键，删过期快照不会破坏历史回溯。暂无自动清理任务，需要维护者另行决定保留策略。
 
-`(workspace, connectionId, externalEventId)` 唯一。Connection 表示稳定的逻辑接入：同一次接入的重新授权和凭据轮换保留 ID，真正创建新的接入才分配新 ID；不能只凭客户端显示名合并身份。所有用户数据查询必须携带 workspace 范围，不允许仅凭前端传入记录 ID 访问。
+模型由客户端提供。应用没有服务端模型调用、GenerationJob、Worker、定时器或队列。失败写入不覆盖旧成功报告。网页对比当前整周清单（包括用户补充和晚到/移出记录）显示输入变化，旧正文不变。
 
-历史关系保存有效期；选定日期 D 时，展示 D 时有效的关系，以及 D 之前发生且可见的经历。若首版无法满足完整版本历史，隐藏历史快照功能，不能显示看似精确的伪历史。
+引用校验只证明引用属于输入集合，不能证明模型结论。Markdown 不解析任意 HTML、不加载远程图片，URL 只允许安全 HTTP(S) 与正文片段，链接不发送 referrer。导出返回正文、完整输入版本清单、规则和结构化引用；需要网页登录且作用于主人空间。
 
-## 4. MCP 与授权
+## 身份与安全边界
 
-先验证一个客户端的真实接入，再扩大兼容范围。服务端工具输入建议包括 `externalEventId`、`occurredAt`、`type`、`title`、`summary`、可选 `durationMinutes`、`evidence` 和 `concepts`；不接收任意 owner。
+使用 `@neon/auth` 0.8.2 的 Next.js server handler、client social sign-in 和 OAuth continuation / publicClient / consent。只代理必要 Google 和授权入口；所有业务端点独立授权，不只依赖导航或中间件。网页登录使用 Google 基础身份，Auth 服务需配置仅 Google；前后端均不申请 Gmail 权限。
 
-正式远程 MCP 使用当前 HTTP 授权规范评估 OAuth、受保护资源元数据、客户端兼容性和最小权限。登录 Web 与授权 Agent 是两条相关但不同的流程，需要分别验收。
+MCP 不接受网页登录 Cookie 替代 access token。Neon OAuth 固定 OIDC scopes，业务权限为本地接入 `experience:read`、`experience:write`、`report:write`；权限不可由工具参数扩大。刷新令牌不会新建逻辑接入，停用后不自动恢复。用户退出网页不声称撤销 Agent JWT。
 
-可选的本地开发路线是 stdio 适配器从环境读取开发凭据；它只用于个人本地联调，不代表完成远程授权。不得为了赶进度暴露无需认证的写入口。
+Web mutation 严格校验 Origin；MCP 不接受其他浏览器 Origin。原生 / 云端客户端可不带 Origin。请求最多 256 KiB，工具使用严格 Zod schema、字段长度、集合大小和分页上限。错误返回稳定 code；内部 SQL / 正文 / 令牌不进入公开错误响应。缺配置时拒绝操作，不提供测试登录或匿名演示退路。
 
-建议最小权限：经历写入、经历读取、周报读取分别控制。撤销连接后新请求立即失效；服务端从授权映射空间。具体身份产品和授权实现仍待决策。
+## 验收与未验证
 
-## 5. 周报任务
+真实本地 PostgreSQL 集成测试和官方 MCP HTTP Client 协议测试已执行；浏览器用真实业务/数据库与临时副本身份适配器。测试身份文件仅在 tests/ 和临时副本，不进入正式访问路径。
 
-第一版先做手动触发、异步生成，后接定时器：
-
-```text
-选择周期 → 固定输入记录版本 → 创建唯一任务
-        → 模型生成结构化正文与引用 → schema / 引用校验
-        → 保存新 ReportVersion → 标记完成
-```
-
-状态采用 `queued / running / succeeded / failed`。同一输入的重复触发返回已有任务；输入变化可创建新版本。任务失败保留原有报告；重试有次数上限与可见错误。任务处理器不依赖一次短 HTTP 请求持续存活，部署前再决定由宿主任务能力还是独立 worker 执行。
-
-模型只接收该空间授权范围内必要的记录。生成内容视为不可信输入，Markdown 渲染禁用任意 HTML/脚本；引用必须属于输入记录集合。模型供应商、凭据归属和成本限额待定。
-
-## 6. 查询与导出
-
-- 经历列表采用游标分页，按发生时间与 ID 稳定排序；详情独立请求。
-- 第一版关键词查询先用数据库能力，暂不引入向量库和独立图数据库。
-- 热力图、雷达与统计通过共享聚合口径计算；未知时长不默认为 0 分钟的测量值。
-- 导出在服务端按当前用户空间生成，包含来源和版本；第三方令牌、密钥与内部任务日志不进入导出。
-- UI 原型的静态数据、固定时钟与 localStorage 在接入正式服务时逐项替换。
-
-## 7. 验证顺序
-
-1. schema、幂等冲突、事务回滚、时区归属等领域测试。
-2. 两个测试空间的跨空间读写拒绝；撤销连接；重试不重复写。
-3. 一条真实工具调用到 Web 刷新后的端到端检查。
-4. 周报失败、重试、版本保留和引用正确性。
-5. 图表筛选、键盘、深浅主题、减少动态效果和图谱操作。
-
-只有完成上述链路后，才能将“示例连接”“演示数据”等状态替换为真实接入状态。
-
-## 8. 官方参考
-
-- [Next.js App Router 安装与项目结构](https://nextjs.org/docs/app/getting-started/installation)
-- [Drizzle ORM](https://orm.drizzle.team/docs/overview)
-- [MCP HTTP Authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization)
-
-实现时重新确认具体 SDK、协议版本与客户端支持矩阵，不把本文当成固定版本安装清单。
+尚缺本项目 Neon Auth 配置和外部可达地址：Google OAuth、Neon 实际 JWKS 与授权流、真实 Codex 优先验收、真实 ChatGPT 分别验收。不能把支持 OAuth 的官方文档当成实际兼容性证明；失败时记录具体阶段与脱敏错误，不换不安全方案。配置步骤见 SETUP.md。
