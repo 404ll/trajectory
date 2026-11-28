@@ -9,6 +9,7 @@ Node.js 22.12+。运行 `npm ci`，复制 `.env.example` 为 `.env.local`，编�
 | 变量 | 用途与取得步骤 |
 | --- | --- |
 | DATABASE_URL | 仅属于本项目的开发 PostgreSQL 连接。在已有 Trajectory Neon 项目的开发分支 Console → Connect 复制；运行时优先 pooled URL、保留 SSL 校验。若尚无资源，维护者自行决定创建，不代表本任务授权代理创建。 |
+| DIRECT_DATABASE_URL | Neon 非池化直连，用于 Drizzle 迁移；从同一项目、同一分支的 Connect 获取，关闭 connection pooling。迁移优先使用该值；本地 PostgreSQL 可省略并复用 DATABASE_URL。 |
 | NEON_AUTH_BASE_URL | 同一开发分支启用 Managed Better Auth，在 Settings → Better Auth → Project Info 复制完整 Auth URL（含路径）。它也是 MCP 的精确 issuer；不可改用其他分支。 |
 | NEON_AUTH_COOKIE_SECRET | 本机运行 `openssl rand -base64 32`，将结果直接写入本地环境文件或密钥管理器；至少 32 字符。不要写入命令参数、聊天或日志。 |
 | OWNER_USER_ID | 事先由维护者确认的 Neon Auth 用户 ID；不是邮箱或 Google OAuth client_id。按下方步骤人工绑定，没有“首位访问者成为主人”。 |

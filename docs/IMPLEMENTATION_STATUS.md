@@ -1,5 +1,12 @@
 # MVP 实施状态
 
+## 2026-11-29 · 真实接入准备
+
+- 已检查已连接的 Neon 账号，暂未确认哪个云项目明确属于 Trajectory；资源归属/创建待用户选择，未修改现有云数据库。
+- 本机 `.env.local` 已生成 APP_URL 和随机 NEON_AUTH_COOKIE_SECRET，权限 0600，文件被 Git 忽略；不输出密钥。DATABASE_URL、DIRECT_DATABASE_URL、NEON_AUTH_BASE_URL 和 OWNER_USER_ID 仍待补齐。
+- 新增 DIRECT_DATABASE_URL 支持，迁移优先使用直连；应用仍使用 DATABASE_URL。已通过类型检查、配置存在性检查和 git diff --check。
+- 尚未创建云资源、执行云数据库迁移、部署、修改私人客户端配置或完成真实 Google / Codex / ChatGPT 验收。下方为 11 月 28 日实现验收记录。
+
 日期：2026-11-28（Asia/Shanghai）。分支 `codex/mvp-core`，基于真实仓库 `404ll/trajectory` 的 `68d4658`，开始时工作区干净。仅本地交付，不推送、不创建 PR、不合并、不部署。
 
 ## 已实现
