@@ -2,7 +2,7 @@
 
 把日常工作与学习中的经历，沉淀为可追溯的成长轨迹。
 
-首版 MVP 的本地实现已建立：Next.js 正式应用、PostgreSQL / Drizzle 迁移、独立 Web / MCP 认证、经历不可变版本、固定周材料与版本化周报。Google / Neon OAuth 和真实 Codex、ChatGPT 接入尚待外部配置验收；未部署，不能视为生产就绪。
+首版 MVP 的本地实现已建立：Next.js 正式应用、PostgreSQL / Drizzle 迁移、独立 Web / MCP 认证、经历不可变版本、固定周材料与版本化周报。独立 Neon 开发库与 OAuth 发现已接通；用户 Google 登录、真实 Codex / ChatGPT 接入仍待人工验收。未部署，不能视为生产就绪。
 
 <img src="prototype/src/assets/logo-original.png" alt="Trajectory：橙色山峰与旗帜" width="200" />
 
