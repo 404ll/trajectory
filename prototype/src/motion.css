@@ -1,0 +1,25 @@
+:root{--card-glow:#e6a65b17;--elevation:0 8px 28px #44301b0b,0 1px 3px #44301b08}
+:root[data-theme=dark]{--card-glow:#eeb16b14;--elevation:0 12px 35px #0003,0 1px 3px #0002}
+.summit-logo{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;overflow:hidden;background:#fff;flex-shrink:0;border:1px solid #e9e0d7;box-shadow:0 2px 5px #5f351309}
+.summit-logo>img{width:58px;max-width:none;height:auto;display:block;mix-blend-mode:multiply}
+.brand{gap:9px}.brand .summit-logo{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.brand:hover .summit-logo{transform:perspective(500px) rotateY(-15deg) rotateX(8deg) translateY(-2px);box-shadow:4px 5px 12px #57320e1a}
+.nav-item{position:relative;isolation:isolate}.nav-item.active{background:transparent}.nav-item>*:not(.nav-selection){position:relative;z-index:1}.nav-item>.nav-selection{position:absolute;inset:0;border-radius:8px;z-index:0;background:var(--accent-soft);pointer-events:none}
+.summary-direction{padding-right:22px}.animated-count{font-variant-numeric:tabular-nums}
+.motion-card{position:relative;transform-style:preserve-3d;isolation:isolate;transition:box-shadow .3s,border-color .3s;overflow:visible}.motion-card:hover{box-shadow:var(--elevation);border-color:var(--accent-line)}
+.card-light{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;z-index:0}.motion-card:hover>.card-light{opacity:1}.motion-card>*:not(.card-light){position:relative;z-index:1}
+.report-teaser.motion-card{border-bottom-width:3px;box-shadow:0 2px 0 var(--surface-soft),0 4px 0 var(--border-subtle)}
+.report-stack{width:47px;height:39px;position:relative;display:block;perspective:360px;margin-top:-7px;margin-bottom:-7px;flex-shrink:0}.report-stack-scene{position:absolute;inset:0;transform:rotateX(45deg) rotateY(-12deg) rotateZ(-23deg);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.report-stack-scene>i{position:absolute;left:7px;top:3px;width:28px;height:35px;border:1px solid var(--accent-line);border-radius:4px;background:var(--surface);box-shadow:2px 3px 5px #63402012}.paper-back{transform:translateZ(-9px) translate(7px,5px);background:var(--accent-soft)!important}.paper-middle{transform:translateZ(-4px) translate(3px,2px)}.paper-front{transform:translateZ(4px);display:flex;flex-direction:column;padding:6px 5px;gap:3px}.paper-front>b{width:7px;height:6px;background:var(--accent);border-radius:1px;margin-bottom:2px}.paper-front>span{height:1px;background:var(--accent-line);width:100%}.paper-front>span:last-child{width:65%}.report-teaser:hover .report-stack-scene{transform:rotateX(24deg) rotateY(9deg) rotateZ(-10deg) translateZ(4px)}
+.calendar-cell{animation:activity-reveal .42s both;animation-delay:var(--cell-delay,0ms);transition:background .15s,transform .16s,box-shadow .16s}.calendar-cell:not(:disabled):hover,.calendar-cell:focus-visible{transform:translateY(-2px) scale(1.14);z-index:2;box-shadow:0 3px 7px #7d4f3726}
+.recent-row{transition:background .18s,transform .22s}.recent-row:hover{transform:translateX(3px)}.recent-row>svg{transition:transform .22s}.recent-row:hover>svg{transform:translate(2px,-2px)}
+.flow-skill.active{box-shadow:0 0 0 4px var(--accent-soft),0 5px 14px #49301e19;border-bottom-width:3px}.flow-node-symbol>span{transition:transform .25s}.flow-skill:hover .flow-node-symbol>span{transform:rotate(90deg)}
+.evidence-edge-active .react-flow__edge-path{stroke-dasharray:5 7;animation:evidence-flow .75s linear 3}
+.button,.icon-button,.circle-arrow{transition:background .16s,box-shadow .16s,transform .16s,border-color .16s}.button:active,.icon-button:active,.circle-arrow:active{transform:scale(.97)}
+.drawer[open]{animation:drawer-enter .28s cubic-bezier(.22,1,.36,1)}.drawer[open]::backdrop{animation:backdrop-enter .2s ease-out}.modal[open]{animation:modal-enter .25s cubic-bezier(.22,1,.36,1)}
+@keyframes activity-reveal{from{opacity:0;transform:scale(.75) translateY(3px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes evidence-flow{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes drawer-enter{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:translateX(0)}}
+@keyframes modal-enter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes backdrop-enter{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.brand .summit-logo,.report-stack-scene,.calendar-cell,.recent-row,.recent-row>svg,.flow-node-symbol>span,.button,.icon-button,.circle-arrow,.motion-card{transition:none!important}.calendar-cell,.drawer[open],.drawer[open]::backdrop,.modal[open],.evidence-edge-active .react-flow__edge-path{animation:none!important}.calendar-cell:hover,.calendar-cell:focus-visible,.recent-row:hover,.recent-row:hover>svg,.brand:hover .summit-logo{transform:none}.report-teaser:hover .report-stack-scene{transform:rotateX(45deg) rotateY(-12deg) rotateZ(-23deg)}}

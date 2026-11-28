@@ -1,0 +1,12 @@
+{
+  "name": "trajectory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "可追溯的个人成长记录与回顾系统",
+  "scripts": {
+    "dev": "npm --prefix prototype run dev --",
+    "build": "npm --prefix prototype run build",
+    "export:prototype": "node prototype/export-standalone.mjs"
+  },
+  "engines": {"node": ">=22.12.0"}
+}

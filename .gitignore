@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+trajectory-ui.html
+.vercel/
+.idea/
+*.tsbuildinfo
