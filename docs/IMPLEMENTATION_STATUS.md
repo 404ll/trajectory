@@ -3,12 +3,12 @@
 ## 2026-11-29 · 独立开发资源与登录准备
 
 - 用户已明确选择新建独立 Trajectory 开发项目。在现有个人 Free 组织的 AWS 新加坡区创建 Trajectory，PostgreSQL 17，根分支 development、数据库 trajectory；未升级套餐、未部署网站，未修改其他项目数据库。
-- 本机 `.env.local` 已配置 DATABASE_URL、DIRECT_DATABASE_URL、NEON_AUTH_BASE_URL、NEON_AUTH_COOKIE_SECRET 和 APP_URL；权限 0600，Git 忽略，不输出密钥。OWNER_USER_ID 等待用户亲自 Google 登录后人工核对绑定。
+- 本机 `.env.local` 已配置 DATABASE_URL、DIRECT_DATABASE_URL、NEON_AUTH_BASE_URL、NEON_AUTH_COOKIE_SECRET 和 APP_URL；权限 0600，Git 忽略，不输出密钥。OWNER_USER_ID 已根据用户亲自完成的有效 Google 会话核对并绑定；没有采用首位访问者自动认领。
 - 已对新开发库执行仓库 Drizzle 迁移。pooled / direct 两类连接均实际通过，12 张业务表齐全；连接显式使用完整 TLS 校验。
-- Neon Managed Better Auth 已启用，开发环境复用 Neon 提供的共享 Google provider，本机 localhost:3000 已加入 trusted origins。实际 Google 登录初始化返回 200，经 Neon 中转到 Google，scope 仅 email / profile / openid；**尚未完成用户 Google 登录、回调与会话恢复验收**。
+- Neon Managed Better Auth 已启用，开发环境复用 Neon 提供的共享 Google provider，本机 localhost:3000 已加入 trusted origins。实际 Google 登录初始化返回 200，经 Neon 中转到 Google，scope 仅 email / profile / openid；用户已亲自完成 Google 登录和回调；核对了有效会话与 Google 绑定，固定主人配置写入后，真实首页及刷新恢复已通过。退出与重新登录仍待单独验证。
 - OAuth Provider 已配置 login / consent / MCP resource，启用 CIMD、保持 DCR 关闭。实际 discovery 的 issuer 一致，JWKS 可读取；本机 MCP 无令牌请求返回 401 且包含资源发现 challenge。
 - Neon 默认邮箱密码登录仍开启：关闭该上游方式被自动审批拒绝，待 Google 登录验证后另行明确授权。应用自己的邮箱密码/注册代理入口仍拒绝，网页只提供 Google 登录；不能宣称上游也已关闭。
-- 本机应用已启动于 http://localhost:3000/auth/sign-in。真实 Codex / ChatGPT 未连接；未读取私人历史会话、未修改私人客户端配置。等待用户解锁并完成 Google 登录，之后才绑定主人、继续真实客户端验收。
+- 本机应用位于 http://localhost:3000/，主人已能访问真实数据库空状态。真实 Codex OAuth 与 ChatGPT 仍待验收，已添加名为 trajectory、指向本机 /mcp 的 Codex MCP 配置，正在验证 OAuth 握手；这尚不代表授权或工具调用通过。未读取私人历史会话或其他客户端配置。
 - 新增迁移直连配置并通过类型检查、配置存在性与补丁检查；关闭 Next.js 自动追加 agent rules，保留用户原有 AGENTS.md。下方为 11 月 28 日实现验收记录。
 
 日期：2026-11-28（Asia/Shanghai）。分支 `codex/mvp-core`，基于真实仓库 `404ll/trajectory` 的 `68d4658`，开始时工作区干净。仅本地交付，不推送、不创建 PR、不合并、不部署。
