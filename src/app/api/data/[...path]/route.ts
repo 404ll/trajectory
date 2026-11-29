@@ -21,8 +21,14 @@ export async function POST(request: Request, context: Context) {
         return service.setTimezone(p, body);
       case "projects":
         return service.createProject(p, body);
-      case "connections":
-        return service.provisionConnection(p, { ...body, issuer: issuer() });
+      case "connections": {
+        // 通用表单的重试标识不属于连接的权限配置。
+        const { submissionId: _submissionId, ...connection } = body;
+        return service.provisionConnection(p, {
+          ...connection,
+          issuer: issuer(),
+        });
+      }
       case "revoke":
         return service.revoke(p, body.connectionId);
       default:

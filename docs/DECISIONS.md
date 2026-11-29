@@ -26,7 +26,7 @@
 
 ## 实施选择与兼容性边界
 
-- Neon Auth 保留为候选实际认证服务，使用当前官方 SDK 0.8.2。官方文档确认 Managed Better Auth 的 OAuth Provider beta 能提供 MCP OAuth、CIMD / 已注册 public client、PKCE 和 resource audience；已实现相应页面、资源发现和资源服务验签。**没有配置实际 Neon Auth，不能宣称候选方案已通过真实客户端兼容性验证。**
+- Neon Auth 保留为候选实际认证服务，使用当前官方 SDK 0.8.2。官方文档确认 Managed Better Auth 的 OAuth Provider beta 能提供 MCP OAuth、CIMD / 已注册 public client、PKCE 和 resource audience；已实现相应页面、资源发现和资源服务验签。2026-11-29 已配置独立 Neon Auth 并通过真实 Codex CLI 0.167.0 的经历/周报闭环；ChatGPT 与生产环境兼容性仍未验证。
 - 使用官方 MCP TypeScript SDK 1.32.2 的无状态 Streamable HTTP transport，单次请求 JSON 响应；本地官方 HTTP Client 已通过三工具协议测试。没有使用自签生产 token 或公开接口替代 OAuth。
 - 业务权限由本地 connection allowlist 控制。Neon OAuth 固定 OIDC scopes 不支持自定义经历权限，所以连接单独记录 read/write/report 权限；这不是 OAuth scope 自定义能力。
 - 以工作区 / 主体 / client_id 维护稳定逻辑接入；停用不自动恢复，OAuth 刷新不新建连接。停用后重新接入需要新客户端身份，避免旧 JWT 随恢复重新有效。

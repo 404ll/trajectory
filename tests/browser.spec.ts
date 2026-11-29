@@ -77,6 +77,21 @@ test("隔离身份适配器 + 实际页面 + PostgreSQL：刷新、补充、更�
   await expect(page).toHaveURL(/#evidence-/);
   await expect(page.locator(".evidence[data-cited=true]")).toBeVisible();
   await page.goto(base + "/settings");
+  await page.getByLabel("接入名称", { exact: true }).fill("浏览器连接验收");
+  await page
+    .getByLabel("OAuth client_id", { exact: true })
+    .fill("browser-acceptance-client");
+  await page.getByRole("button", { name: "启用逻辑接入" }).click();
+  const browserConnection = page.locator("article").filter({
+    has: page.getByRole("heading", { name: "浏览器连接验收", exact: true }),
+  });
+  await expect(browserConnection).toBeVisible();
+  await page.reload();
+  await expect(browserConnection).toBeVisible();
+  await browserConnection.getByRole("button", { name: "停用连接" }).click();
+  await expect(
+    browserConnection.getByText("已停用", { exact: false }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "停用连接" }).click();
   await expect(page.getByText("已停用", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "收起侧栏" }).focus();

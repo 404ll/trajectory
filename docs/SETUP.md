@@ -26,7 +26,7 @@ Node.js 22.12+。运行 `npm ci`，复制 `.env.example` 为 `.env.local`，编�
 4. 尚无用户时，可暂不设置 OWNER_USER_ID，启动应用后只打开 `/auth/sign-in`，用主人 Google 账号完成登录。这一步仍不能访问业务数据；在 Neon Auth Users 中核对该 Google 身份，人工写入其 ID，重启应用。绝不能自动取首位访客的 ID。不要将其他访客设为主人。
 5. 应用每次受保护读取/写入检查服务端会话、到期时间、固定主人 ID 和 Google 账号绑定。会话 Cookie 缓存 TTL 为 60 秒，业务访问同时向身份服务核对 Google 账号会话；OAuth verifier 交换和续接由官方 SDK middleware / client 完成。其他身份即使在身份服务中注册，也无权访问 Trajectory。
 
-Neon Auth SDK 0.8.2 已完成类型与构建验证；2026-11-29 已配置独立真实开发资源并验证 Google 登录初始化，但用户登录、Google 回调、退出与恢复会话仍需维护者实际验收。不要把测试身份适配器验收写成 Google 登录已通过。
+Neon Auth SDK 0.8.2 已完成类型与构建验证；2026-11-29 已配置独立真实开发资源并验证 Google 登录初始化；用户 Google 登录、回调、主人绑定和刷新恢复也已通过，退出与重新登录仍待单独验收。不要把测试身份适配器验收写成 Google 登录已通过。
 
 ## 迁移与启动
 
@@ -85,7 +85,7 @@ docker run --name trajectory-test-pg --rm -d -e POSTGRES_USER=trajectory -e POST
 
 ### 先验 Codex
 
-本机已通过 `codex mcp add --help` / `login --help` 确认支持 HTTP、OAuth resource 与 client ID 参数。**本轮没有修改私人 Codex 配置**。
+本机已通过 `codex mcp add --help` / `login --help` 确认支持 HTTP、OAuth resource 与 client ID 参数。2026-11-29 已添加仅名为 trajectory、指向本机应用的接入，并通过真实 CLI 0.167.0 完整链路；没有读取其他接入或私人历史。
 
 准备好 Auth 后由维护者执行（URL、ID 使用实际项目值）：
 

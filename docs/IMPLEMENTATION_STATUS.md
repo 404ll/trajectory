@@ -1,5 +1,15 @@
 # MVP 实施状态
 
+## 2026-11-29 · 真实 Codex 完整链路已验收
+
+- 使用真实 Codex CLI 0.167.0，沿用用户批准的 OAuth 接入；客户端仅配置 trajectory，本轮材料与日志留在受限本机临时目录，没有使用测试身份替换认证，没有服务端模型 API。
+- `record_experience` 实际调用成功，原样重放返回相同经历与版本，deduplicated=true。`list_experiences` 读取 Asia/Shanghai 的 2026-11-23 至 2026-11-30（不含）整周快照，本轮 1 条材料、单页结束。Codex 自己的模型整理中文周报，再调用 `save_weekly_report` 保存并原样重放，返回同一报告与版本。
+- 只读核对真实 Neon 库：1 条经历、1 个经历版本、1 份周报、1 个周报版本；报告 manifest、输入外键、结构化来源引用与整理规则一致。所有材料均明确标记为接入验收数据，不作为用户真实工作或能力评价。
+- 真实 Google 会话的网页验收：经历刷新后可读；周报正文可读；Markdown 已实际下载并校验正文、报告版本、输入清单、规则和引用；从周报引用可定位到对应不可变经历版本和证据。IAB 下载事件等待没有正常返回，改用其文档提供的文件下载接口成功取得实际文件；没有把等待动作当成导出通过。
+- 修复发现的 Web 接入问题：通用表单附带 submissionId，但连接配置 schema 严格拒绝该字段。现在 HTTP 适配层剥离表单元数据，仍由服务端注入 issuer；未知身份字段继续被严格 schema 拒绝。隔离浏览器回归新增创建连接、刷新确认、停用流程，已通过。
+- 本轮检查：类型检查、5 项规则/SDK 测试、含新增接入回归的 Chrome 浏览器测试、正式应用构建和 git diff --check 均通过。测试浏览器用隔离本机 PostgreSQL，真实 Codex 用独立 Neon development 库，未混用；未对 Neon 执行清空测试。
+- 范围：Codex 本机 HTTP/MCP → Next.js → 云端 Neon 的开发闭环通过。真实 ChatGPT、生产部署、该接入的退出/撤销与重新授权、刷新令牌专项测试仍不能据此宣称通过。Codex 接入保持启用，未在验收后主动撤销用户刚批准的权限。
+
 ## 2026-11-29 · 独立开发资源与登录准备
 
 - 用户已明确选择新建独立 Trajectory 开发项目。在现有个人 Free 组织的 AWS 新加坡区创建 Trajectory，PostgreSQL 17，根分支 development、数据库 trajectory；未升级套餐、未部署网站，未修改其他项目数据库。
@@ -8,7 +18,7 @@
 - Neon Managed Better Auth 已启用，开发环境复用 Neon 提供的共享 Google provider，本机 localhost:3000 已加入 trusted origins。实际 Google 登录初始化返回 200，经 Neon 中转到 Google，scope 仅 email / profile / openid；用户已亲自完成 Google 登录和回调；核对了有效会话与 Google 绑定，固定主人配置写入后，真实首页及刷新恢复已通过。退出与重新登录仍待单独验证。
 - OAuth Provider 已配置 login / consent / MCP resource，启用 CIMD、保持 DCR 关闭。实际 discovery 的 issuer 一致，JWKS 可读取；本机 MCP 无令牌请求返回 401 且包含资源发现 challenge。
 - Neon 默认邮箱密码登录仍开启：关闭该上游方式被自动审批拒绝，待 Google 登录验证后另行明确授权。应用自己的邮箱密码/注册代理入口仍拒绝，网页只提供 Google 登录；不能宣称上游也已关闭。
-- 本机应用位于 http://localhost:3000/，主人已能访问真实数据库空状态。真实 Codex OAuth 与 ChatGPT 仍待验收，已添加名为 trajectory、指向本机 /mcp 的 Codex MCP 配置，正在验证 OAuth 握手；这尚不代表授权或工具调用通过。未读取私人历史会话或其他客户端配置。
+- 本机应用位于 http://localhost:3000/，主人已能访问真实数据库空状态。真实 Codex OAuth 与三工具调用已完成验收（见上）；ChatGPT 仍待单独验收。已添加名为 trajectory、指向本机 /mcp 的 Codex MCP 配置。未读取私人历史会话或其他客户端配置。
 - 新增迁移直连配置并通过类型检查、配置存在性与补丁检查；关闭 Next.js 自动追加 agent rules，保留用户原有 AGENTS.md。下方为 11 月 28 日实现验收记录。
 
 日期：2026-11-28（Asia/Shanghai）。分支 `codex/mvp-core`，基于真实仓库 `404ll/trajectory` 的 `68d4658`，开始时工作区干净。仅本地交付，不推送、不创建 PR、不合并、不部署。

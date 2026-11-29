@@ -62,4 +62,4 @@ Web mutation 严格校验 Origin；MCP 不接受其他浏览器 Origin。原生 
 
 真实本地 PostgreSQL 集成测试和官方 MCP HTTP Client 协议测试已执行；浏览器用真实业务/数据库与临时副本身份适配器。测试身份文件仅在 tests/ 和临时副本，不进入正式访问路径。
 
-尚缺本项目 Neon Auth 配置和外部可达地址：Google OAuth、Neon 实际 JWKS 与授权流、真实 Codex 优先验收、真实 ChatGPT 分别验收。不能把支持 OAuth 的官方文档当成实际兼容性证明；失败时记录具体阶段与脱敏错误，不换不安全方案。配置步骤见 SETUP.md。
+2026-11-29 已配置独立 Neon Auth，验证真实 Google 登录、固定主人、JWKS 和 OAuth 签发，并通过真实 Codex CLI 0.167.0 的三工具闭环及网页导出/引用回溯；真实 ChatGPT 与部署后的外部可达性仍待分别验收。不能把支持 OAuth 的官方文档当成实际兼容性证明；失败时记录具体阶段与脱敏错误，不换不安全方案。配置步骤见 SETUP.md。
