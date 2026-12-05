@@ -1,5 +1,7 @@
 import { publicError, fail } from "./errors";
 import { appUrl } from "./config";
+
+/** 流式读取 JSON 请求，在读取过程中限制总大小，避免先接收超大正文再校验。 */
 export async function jsonBody(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json"))
     fail("INVALID_CONTENT_TYPE", "需要 JSON 请求。", 415);
@@ -23,10 +25,14 @@ export async function jsonBody(request: Request) {
     fail("INVALID_JSON", "JSON 格式无效。");
   }
 }
+
+/** 限制网页写入请求来自当前应用，防止其他站点借用登录会话发起操作。 */
 export function checkOrigin(request: Request) {
   if (request.headers.get("origin") !== appUrl())
     fail("ORIGIN_DENIED", "请求来源无效。", 403);
 }
+
+/** 将业务结果或可公开错误统一转为 JSON 响应，并禁止缓存个人数据响应。 */
 export async function api(fn: () => Promise<unknown>) {
   try {
     return Response.json(await fn(), {

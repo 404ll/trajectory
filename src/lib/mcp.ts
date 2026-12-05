@@ -3,6 +3,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { recordInput, listInput, reportInput } from "./rules";
 import { TrajectoryService, type Principal } from "./service";
 import { publicError } from "./errors";
+
+/** 为已验证身份注册三个 MCP 工具，将协议调用交给网页共用的业务服务。 */
 export function createMcpServer(service: TrajectoryService, p: Principal) {
   const server = new McpServer(
     { name: "trajectory", version: "0.1.0" },
@@ -11,6 +13,8 @@ export function createMcpServer(service: TrajectoryService, p: Principal) {
         "先阅读项目公开的 docs/AGENT_GUIDE.md。只保存授权范围内的结构化经历和必要证据。周报需完整读取同一快照所有页。",
     },
   );
+
+  // 将业务结果和可公开错误转换为 MCP 工具结果，避免暴露内部异常细节。
   const wrap =
     (fn: (args: unknown) => Promise<unknown>) => async (args: unknown) => {
       try {
@@ -33,6 +37,7 @@ export function createMcpServer(service: TrajectoryService, p: Principal) {
         };
       }
     };
+
   server.registerTool(
     "record_experience",
     {
@@ -73,6 +78,8 @@ export function createMcpServer(service: TrajectoryService, p: Principal) {
   );
   return server;
 }
+
+/** 每个 HTTP 请求独立创建 MCP 服务和传输实例，处理完成后释放协议资源。 */
 export async function handleMcp(
   request: Request,
   service: TrajectoryService,

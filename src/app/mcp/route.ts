@@ -8,6 +8,8 @@ import { appUrl } from "@/lib/config";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+/** Agent 的 HTTP 入口：验证来源和 Bearer 身份，再交给 MCP SDK 分发工具调用。 */
 export async function POST(request: Request) {
   try {
     const origin = request.headers.get("origin");
@@ -44,7 +46,10 @@ export async function POST(request: Request) {
     );
   }
 }
+
+/** 当前 MCP 接入仅处理 POST，显式拒绝 GET 和复用此处理器的 DELETE 请求。 */
 export function GET() {
   return new Response(null, { status: 405, headers: { Allow: "POST" } });
 }
+
 export const DELETE = GET;

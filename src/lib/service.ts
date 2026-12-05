@@ -25,8 +25,12 @@ export type Principal = {
   connectionId?: string;
 };
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** 网页与 MCP 共用的业务服务，统一处理权限、事务和不可变版本。 */
 export class TrajectoryService {
   constructor(private db: Database) {}
+
+  /** 核对主人身份和接入权限；共享锁使当前操作与停用连接按顺序完成。 */
   private async authorize(tx: Tx, p: Principal, permission: string) {
     const [space] = await tx
       .select()
@@ -59,11 +63,18 @@ export class TrajectoryService {
     }
     return space;
   }
+
+  /** 对同一业务键加事务锁，让并发请求依次处理；事务结束时自动释放。 */
   private async lock(tx: Tx, key: string) {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
     );
   }
+
+  /**
+   * 所有幂等写入的公共入口：先授权，再按接入、工具和提交编号检查回执。
+   * 相同编号和内容返回原结果，异内容报冲突；业务数据与回执在同一事务提交。
+   */
   private async write<T extends Record<string, unknown>>(
     p: Principal,
     operation: string,
@@ -118,6 +129,11 @@ export class TrajectoryService {
       return result;
     });
   }
+
+  /**
+   * 创建经历或追加更正版本，并一起保存证据、更新当前版本指针。
+   * 更正前锁定经历并核对 knownVersionId，避免覆盖其他人刚保存的修改。
+   */
   async record(p: Principal, raw: unknown) {
     limitInput(raw);
     const input = recordInput.parse(raw);
@@ -197,6 +213,8 @@ export class TrajectoryService {
       },
     );
   }
+
+  /** 在已知经历版本上追加用户补充，保留原始来源和既有补充。 */
   async annotate(p: Principal, raw: unknown) {
     const input = z
       .object({
@@ -239,6 +257,8 @@ export class TrajectoryService {
       },
     );
   }
+
+  /** 创建当前空间的项目；同名项目复用已有记录，提交重试走统一幂等入口。 */
   async createProject(p: Principal, raw: unknown) {
     const input = z
       .object({
@@ -266,6 +286,11 @@ export class TrajectoryService {
       },
     );
   }
+
+  /**
+   * 为指定整周建立固定材料快照，续页沿用同一份版本和补充 ID 清单。
+   * 可重复读事务保证建快照时取数一致，后续更正与晚到记录留待新快照读取。
+   */
   async listMaterials(p: Principal, raw: unknown) {
     limitInput(raw);
     const input = listInput.parse(raw);
@@ -395,6 +420,8 @@ export class TrajectoryService {
       { isolationLevel: "repeatable read" },
     );
   }
+
+  /** 按固定清单还原经历版本、证据和补充，供快照分页及历史周报追溯使用。 */
   private async materials(tx: Tx, manifest: Manifest) {
     if (!manifest.length) return [];
     const versionIds = manifest.map((m) => m.versionId),
@@ -422,6 +449,11 @@ export class TrajectoryService {
       annotations: notes.filter((a) => m.annotationIds.includes(a.id)),
     }));
   }
+
+  /**
+   * 校验完整快照输入与引用，保存客户端模型生成的周报及其输入关系。
+   * 重新保存需核对已知周报版本；始终追加版本，失败时保留上一份成功结果。
+   */
   async saveReport(p: Principal, raw: unknown) {
     limitInput(raw);
     const input = reportInput.parse(raw);
@@ -546,6 +578,8 @@ export class TrajectoryService {
       },
     );
   }
+
+  /** 按筛选条件读取当前经历版本，用发生时间和经历 ID 作为分页游标。 */
   async browse(p: Principal, raw: unknown = {}) {
     const { cursor, ...filters } = z.object({
       ...activityInput.shape,
@@ -571,6 +605,8 @@ export class TrajectoryService {
       };
     });
   }
+
+  /** 聚合全部匹配经历，统计范围与列表筛选一致，不受当前列表页数限制。 */
   async activity(p: Principal, raw: unknown = {}) {
     const input = activityInput.parse(raw);
     return this.db.transaction(async (tx) => {
@@ -578,6 +614,8 @@ export class TrajectoryService {
       return readActivity(tx, p.workspaceId, workspace.timezone, input);
     }, { isolationLevel: "repeatable read" });
   }
+
+  /** 按主人时区读取单月日历数量和事项预览，保持同次查询内的数据一致。 */
   async calendar(p: Principal, raw: unknown) {
     const input = activityInput.parse(raw);
     if (!input.from || !input.to || input.from.slice(0, 7) !== input.to.slice(0, 7))
@@ -587,6 +625,8 @@ export class TrajectoryService {
       return readCalendar(tx, p.workspaceId, workspace.timezone, input);
     }, { isolationLevel: "repeatable read" });
   }
+
+  /** 读取当前或指定历史版本的详情，同时返回版本列表、对应证据和用户补充。 */
   async detail(p: Principal, experienceId: string, versionId?: string) {
     z.uuid().parse(experienceId);
     if (versionId) z.uuid().parse(versionId);
@@ -630,6 +670,8 @@ export class TrajectoryService {
       };
     });
   }
+
+  /** 按周期倒序读取最近 100 份周报，每份展示当前版本。 */
   async reportList(p: Principal) {
     return this.db.transaction(async (tx) => {
       await this.authorize(tx, p, "experience:read");
@@ -645,6 +687,8 @@ export class TrajectoryService {
         .limit(100);
     });
   }
+
+  /** 还原周报当时的输入材料，并比较当前整周清单以判断材料是否已变化。 */
   async reportDetail(p: Principal, reportId: string, versionId?: string) {
     z.uuid().parse(reportId);
     if (versionId) z.uuid().parse(versionId);
@@ -719,6 +763,8 @@ export class TrajectoryService {
       { isolationLevel: "repeatable read" },
     );
   }
+
+  /** 按主人时区汇总指定整周的当前经历，分别统计已知时长与时长未知的数量。 */
   async statistics(p: Principal, weekStart: string) {
     return this.db.transaction(
       async (tx) => {
@@ -769,6 +815,8 @@ export class TrajectoryService {
       { isolationLevel: "repeatable read" },
     );
   }
+
+  /** 由网页主人更新时区；后续日期统计和新建周快照按新时区计算。 */
   async setTimezone(p: Principal, raw: unknown) {
     if (p.connectionId) fail("FORBIDDEN", "请在网页设置时区。", 403);
     const input = z
@@ -794,6 +842,8 @@ export class TrajectoryService {
       },
     );
   }
+
+  /** 读取当前空间设置、逻辑接入和项目，供网页展示及确认主人时区。 */
   async settings(p: Principal) {
     return this.db.transaction(async (tx) => {
       await this.authorize(tx, p, "experience:read");
@@ -816,6 +866,8 @@ export class TrajectoryService {
       };
     });
   }
+
+  /** 由网页主人配置 OAuth 客户端的业务权限；已有或停用的接入不能重复创建。 */
   async provisionConnection(p: Principal, raw: unknown) {
     if (p.connectionId) fail("FORBIDDEN", "请在网页登录后管理连接。", 403);
     const input = z
@@ -853,6 +905,8 @@ export class TrajectoryService {
       return { connectionId: connection.id };
     });
   }
+
+  /** 停用指定接入；更新锁会等待使用该连接的事务完成，后续调用将被拒绝。 */
   async revoke(p: Principal, connectionId: string) {
     z.uuid().parse(connectionId);
     if (p.connectionId) fail("FORBIDDEN", "请在网页管理连接。", 403);

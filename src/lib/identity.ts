@@ -5,6 +5,8 @@ import * as s from "./schema";
 import { env, issuer, resource } from "./config";
 import { fail } from "./errors";
 import type { Principal } from "./service";
+
+/** 仅为配置中的固定主人初始化或读取个人空间，返回服务端确认的业务身份。 */
 export async function ownerPrincipal(
   db: Database,
   subject: string,
@@ -26,6 +28,8 @@ export async function ownerPrincipal(
     fail("OWNER_MISMATCH", "数据库主人与配置不一致，请检查实例。", 403);
   return { workspaceId: space.id, subject };
 }
+
+/** 验证 Agent JWT 的签名、签发方、目标资源和有效期，再核对主人与客户端身份。 */
 export async function verifyAgentToken(
   token: string,
   options: {
@@ -59,7 +63,10 @@ export async function verifyAgentToken(
     fail("INVALID_TOKEN", "令牌缺少客户端身份或所需 scope。", 401);
   return { subject: payload.sub!, clientId: payload.client_id };
 }
+
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+/** 将 Bearer 令牌映射为主人和已启用接入；具体工具权限在业务事务内再次检查。 */
 export async function agentPrincipal(
   db: Database,
   authorization: string | null,

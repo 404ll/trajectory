@@ -3,6 +3,8 @@ import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import { fail } from "./errors";
 export const id = z.uuid();
+
+/** 规范化不含账号密码的 HTTP(S) 链接，无效或不允许的链接返回 undefined。 */
 export function safeUrl(value: string | undefined | null) {
   if (!value) return undefined;
   try {
@@ -16,6 +18,7 @@ export function safeUrl(value: string | undefined | null) {
     return undefined;
   }
 }
+
 const link = z
   .string()
   .max(2048)
@@ -108,6 +111,8 @@ export type Manifest = {
   versionId: string;
   annotationIds: string[];
 }[];
+
+/** 按当地周一计算含起点、不含终点的整周范围，兼容夏令时导致的周时长变化。 */
 export function weekRange(weekStart: string, timezone: string) {
   try {
     const day = Temporal.PlainDate.from(weekStart);
@@ -129,10 +134,14 @@ export function weekRange(weekStart: string, timezone: string) {
     fail("INVALID_WEEK", "请使用有效的周一日期和 IANA 时区。");
   }
 }
+
+/** 将当前时刻换算到主人时区，取得该周周一的当地日期。 */
 export function currentMonday(timezone: string, now = Temporal.Now.instant()) {
   const day = now.toZonedDateTimeISO(timezone).toPlainDate();
   return day.subtract({ days: day.dayOfWeek - 1 }).toString();
 }
+
+/** 递归排序对象键并保留数组顺序，使键顺序不同的等价参数得到相同序列。 */
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value !== null && typeof value === "object")
@@ -143,14 +152,19 @@ function canonical(value: unknown): string {
       .join(",")}}`;
   return JSON.stringify(value);
 }
+
+/** 对规范化数据计算摘要，用于识别提交内容和比较材料清单是否变化。 */
 export function hash(value: unknown) {
   return createHash("sha256").update(canonical(value)).digest("hex");
 }
+
+/** 限制业务层收到的序列化输入大小，直接调用服务时也执行同样的大小校验。 */
 export function limitInput(value: unknown) {
   if (Buffer.byteLength(JSON.stringify(value)) > 256 * 1024)
     fail("INPUT_TOO_LARGE", "请求不得超过 256 KiB。", 413);
 }
 
+/** 按主人时区计算一个自然日的起止时刻，终点为下一天零点。 */
 export function dayRange(date: string, timezone: string) {
   try {
     const day = Temporal.PlainDate.from(date);

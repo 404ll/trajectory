@@ -6,6 +6,8 @@ import { fail } from "@/lib/errors";
 import { issuer } from "@/lib/config";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ path: string[] }> };
+
+/** 网页写入入口：验证同源请求和主人会话，按路径调用与 MCP 共用的业务服务。 */
 export async function POST(request: Request, context: Context) {
   return api(async () => {
     checkOrigin(request);
