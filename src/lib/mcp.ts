@@ -37,7 +37,7 @@ export function createMcpServer(service: TrajectoryService, p: Principal) {
     "record_experience",
     {
       description:
-        "创建或更正经历。复用 submissionId 重试；更新必须带当前 knownVersionId。",
+        "按可独立回看的事项创建或更正经历。一个对话可不记录或记录多条；多个事项分别调用并使用不同 submissionId，同一提交重试保持标识和参数不变。同一事项的更正沿用 experienceId 并带当前 knownVersionId。source.eventId 不用于自动去重。",
       inputSchema: recordInput,
       annotations: {
         destructiveHint: false,

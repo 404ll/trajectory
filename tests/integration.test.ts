@@ -35,6 +35,55 @@ function report(
   };
 }
 describe("真实 PostgreSQL 事务与并发", () => {
+  it("日历按当地日期计数，同一对话多条经历与未知时长独立保留", async () => {
+    const first = await record("calendar-first", { data: { ...data, occurredAt: "2026-11-24T16:00:00Z", tags: ["事务", "事务"], durationMinutes: null } });
+    await record("calendar-second", { data: { ...data, title: "同一对话的另一个事项", occurredAt: "2026-11-25T15:59:59Z", type: "work", tags: ["事务", "边界"], durationMinutes: 10 } });
+    await record("calendar-next", { data: { ...data, occurredAt: "2026-11-25T16:00:00Z", tags: ["事务"] } });
+    await ctx.service.record({ workspaceId: "other", subject: "other" }, { submissionId: "outside", data });
+    const summary = await ctx.service.activity(ctx.web, { date: "2026-11-25" });
+    expect(summary).toMatchObject({ total: 2, activeDays: 1, unknown: 1, knownMinutes: 10, topicCount: 2 });
+    expect(summary.topics.find(topic => topic.tag === "事务")).toMatchObject({ count: 2, days: 1 });
+    expect(summary.recurrences).toHaveLength(0);
+    const calendar = await ctx.service.calendar(ctx.web, { from: "2026-11-01", to: "2026-11-30" });
+    expect(calendar.map(day => [day.date, day.count])).toEqual([["2026-11-25", 2], ["2026-11-26", 1]]);
+    await record("calendar-move", { experienceId: first.experienceId, knownVersionId: first.versionId, data: { ...data, occurredAt: "2026-11-26T10:00:00+08:00", tags: ["事务"] } });
+    expect((await ctx.service.activity(ctx.web, { date: "2026-11-25" })).total).toBe(1);
+    expect((await ctx.service.activity(ctx.web)).total).toBe(3);
+    await expect(ctx.service.activity(ctx.outsider)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ctx.service.calendar(ctx.outsider, { from: "2026-11-01", to: "2026-11-30" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+  it("聚合和列表使用相同日期、分类、关键词、主题与项目筛选", async () => {
+    await record("filter-work", { data: { ...data, title: "接口边界", type: "work", tags: ["API"], durationMinutes: 20 } });
+    await record("filter-learning", { data: { ...data, title: "学习边界", tags: ["API"] } });
+    await record("filter-literal", { data: { ...data, title: "百分号 % 的字面检索", tags: ["其他"] } });
+    const filters = { from: "2026-11-24", to: "2026-11-25", projectId: "unassigned", type: "work", tag: "API", q: "边界" };
+    expect((await ctx.service.browse(ctx.web, filters)).items.map(item => item.version.data.title)).toEqual(["接口边界"]);
+    expect(await ctx.service.activity(ctx.web, filters)).toMatchObject({ total: 1, knownMinutes: 20, unknown: 0 });
+    expect((await ctx.service.activity(ctx.web, { q: "%" })).total).toBe(1);
+    expect((await ctx.service.browse(ctx.web, { q: "API" })).items).toHaveLength(2);
+  });
+  it("超过一页仍按全量统计，日历计数完整且悬停样本有明确上限", async () => {
+    for (let index = 0; index < 61; index++) await record(`page-${index}`, { data: { ...data, title: `分页经历 ${index}`, tags: ["分页"] } });
+    const first = await ctx.service.browse(ctx.web);
+    expect(first.items).toHaveLength(50);
+    expect((await ctx.service.browse(ctx.web, { cursor: first.nextCursor })).items).toHaveLength(11);
+    expect((await ctx.service.activity(ctx.web)).total).toBe(61);
+    const calendar = await ctx.service.calendar(ctx.web, { from: "2026-11-01", to: "2026-11-30" });
+    expect(calendar[0].count).toBe(61);
+    expect(calendar[0].items).toHaveLength(10);
+  });
+  it("重现与追问依据来自当前筛选，切换时区后重新归属自然日", async () => {
+    await record("recurrence-first", { data: { ...data, title: "第一次理解事务", occurredAt: "2026-11-24T10:00:00+08:00", tags: ["事务"], stage: "exposure" } });
+    await record("recurrence-next", { data: { ...data, title: "追问事务边界", tags: ["事务"], stage: "questioning" } });
+    const summary = await ctx.service.activity(ctx.web);
+    expect(summary.recurrences[0].items.map(item => item.title)).toEqual(["第一次理解事务", "追问事务边界"]);
+    expect(summary.questions.map(item => item.title)).toEqual(["追问事务边界"]);
+    expect((await ctx.service.activity(ctx.web, { date: "2026-11-24" })).questions).toHaveLength(0);
+    expect((await ctx.service.activity(ctx.web, { q: "无匹配" })).recurrences).toHaveLength(0);
+    await ctx.service.setTimezone(ctx.web, { timezone: "America/New_York", submissionId: "calendar-timezone" });
+    const calendar = await ctx.service.calendar(ctx.web, { from: "2026-11-01", to: "2026-11-30" });
+    expect(calendar.map(day => day.date)).toEqual(["2026-11-23", "2026-11-24"]);
+  });
   it("并发与串行重放只产生一份经历、证据和幂等回执", async () => {
     const results = await Promise.all(
       Array.from({ length: 8 }, () => record("same")),

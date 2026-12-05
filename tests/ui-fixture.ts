@@ -15,7 +15,15 @@ await migrateTest(db);
 const ctx = await seed(db);
 const first = await ctx.service.record(ctx.agent, {
   submissionId: "ui-first",
-  data,
+  data: { ...data, tags: ["数据库事务"] },
+});
+await ctx.service.record(ctx.agent, {
+  submissionId: "ui-question",
+  data: { ...data, title: "再次验证事务边界", occurredAt: "2026-11-24T10:00:00+08:00", stage: "questioning", tags: ["数据库事务"] },
+});
+await ctx.service.record(ctx.agent, {
+  submissionId: "ui-work",
+  data: { ...data, title: "补齐发布验证", occurredAt: "2026-11-26T10:00:00+08:00", type: "work", tags: ["工程质量"], durationMinutes: 10 },
 });
 await ctx.service.createProject(ctx.web, {
   name: "测试项目",
@@ -31,7 +39,7 @@ await ctx.service.saveReport(ctx.agent, {
   citations: [
     {
       versionId: String(first.versionId),
-      evidenceId: snapshot.items[0].evidence[0].id,
+      evidenceId: snapshot.items.find(item => item.versionId === first.versionId)!.evidence[0].id,
       label: "事务验证证据",
     },
   ],

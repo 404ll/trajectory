@@ -7,7 +7,6 @@ import {
   Footprints,
   Files,
   Network,
-  ChartNoAxesCombined,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,7 +17,6 @@ const nav = [
   ["/experiences", "成长轨迹", Footprints],
   ["/reports", "周报档案", Files],
   ["/graph", "能力图谱", Network],
-  ["/insights", "成长洞察", ChartNoAxesCombined],
   ["/settings", "设置", Settings],
 ] as const;
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -101,7 +99,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span>我的成长空间</span>
           </div>
           <AnimatedThemeToggler
+            className="theme-toggle"
             aria-label="切换主题"
+            duration={480}
             theme={theme}
             onThemeChange={(value) => {
               setTheme(value);

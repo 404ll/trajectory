@@ -28,7 +28,7 @@ npm run dev
 - 请求幂等、并发冲突与事务回滚已用真实 PostgreSQL 验证；不宣称解决全部语义重复。
 - Agent 令牌独立验签并匹配本地逻辑接入，连接停用后拒绝请求；退出网页登录与撤销 Agent 分开。
 - 模型使用 ChatGPT / Codex 客户端能力；应用不持有模型 key，不提供服务端生成、任务队列或定时器。
-- 六页设计方向保留；能力图谱与复杂洞察明确标注未接入。
+- 正式应用已接入真实成长日历、紧凑成长轨迹与同页洞察，采用五项导航；能力图谱与模型生成洞察仍未接入。
 
 ## 验证
 
@@ -52,7 +52,7 @@ npm run build:prototype
 npm run export:prototype
 ```
 
-`prototype/` 保持六页 React / Vite 演示基线，使用静态数据与局部浏览器存储，没有真实鉴权和数据库。输出 `trajectory-ui.html` 不提交。
+`prototype/` 保持五页 React / Vite 演示基线，成长轨迹采用紧凑列表与洞察侧栏，使用静态数据与局部浏览器存储，没有真实鉴权和数据库。输出 `trajectory-ui.html` 不提交。
 
 ## 文档与目录
 

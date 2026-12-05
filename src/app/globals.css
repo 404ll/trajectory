@@ -217,6 +217,33 @@ code {
   width: 19px;
   height: 19px;
 }
+.topbar .theme-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.topbar .theme-toggle:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.topbar .theme-toggle > svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.6;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-magicui-theme-vt="active"]::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration, 480ms);
+}
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  clip-path: var(--magicui-theme-vt-clip-from);
+}
 .page-content {
   max-width: 1500px;
   margin: auto;

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "./db";
 import * as s from "./schema";
 import { fail } from "./errors";
+import { activityInput, activityWhere, readActivity, readCalendar } from "./activity";
 import {
   hash,
   limitInput,
@@ -11,7 +12,6 @@ import {
   recordInput,
   reportInput,
   weekRange,
-  dayRange,
   type Manifest,
 } from "./rules";
 export const permissions = [
@@ -547,73 +547,45 @@ export class TrajectoryService {
     );
   }
   async browse(p: Principal, raw: unknown = {}) {
-    const input = z
-      .object({
-        projectId: z.union([z.uuid(), z.literal("unassigned")]).optional(),
-        q: z.string().max(200).optional(),
-        date: z.iso.date().optional(),
-        cursor: z
-          .object({
-            occurredAt: z.iso.datetime({ offset: true }),
-            id: z.uuid(),
-          })
-          .optional(),
-      })
-      .strict()
-      .parse(raw);
+    const { cursor, ...filters } = z.object({
+      ...activityInput.shape,
+      cursor: z.object({ occurredAt: z.iso.datetime({ offset: true }), id: z.uuid() }).optional(),
+    }).strict().parse(raw);
+    const input = activityInput.parse(filters);
     return this.db.transaction(async (tx) => {
-      await this.authorize(tx, p, "experience:read");
-      const [workspace] = await tx
-        .select()
-        .from(s.workspaces)
-        .where(eq(s.workspaces.id, p.workspaceId));
-      const selectedDay = input.date
-        ? dayRange(input.date, workspace.timezone)
-        : undefined;
+      const workspace = await this.authorize(tx, p, "experience:read");
       const rows = await tx
         .select({ experience: s.experiences, version: s.experienceVersions })
         .from(s.experiences)
-        .innerJoin(
-          s.experienceVersions,
-          eq(s.experiences.currentVersionId, s.experienceVersions.id),
-        )
-        .where(
-          and(
-            eq(s.experiences.workspaceId, p.workspaceId),
-            selectedDay
-              ? and(
-                  gte(s.experienceVersions.occurredAt, selectedDay.start),
-                  lt(s.experienceVersions.occurredAt, selectedDay.end),
-                )
-              : undefined,
-            input.projectId === "unassigned"
-              ? sql`${s.experienceVersions.projectId} is null`
-              : input.projectId
-                ? eq(s.experienceVersions.projectId, input.projectId)
-                : undefined,
-            input.q
-              ? sql`(${s.experienceVersions.data}->>'title' ilike ${`%${input.q}%`} or ${s.experienceVersions.data}->>'summary' ilike ${`%${input.q}%`})`
-              : undefined,
-            input.cursor
-              ? sql`(${s.experienceVersions.occurredAt}, ${s.experiences.id}) < (${input.cursor.occurredAt}::timestamptz, ${input.cursor.id}::uuid)`
-              : undefined,
-          ),
-        )
+        .innerJoin(s.experienceVersions, eq(s.experiences.currentVersionId, s.experienceVersions.id))
+        .where(and(
+          activityWhere(p.workspaceId, workspace.timezone, input),
+          cursor ? sql`(${s.experienceVersions.occurredAt}, ${s.experiences.id}) < (${cursor.occurredAt}::timestamptz, ${cursor.id}::uuid)` : undefined,
+        ))
         .orderBy(desc(s.experienceVersions.occurredAt), desc(s.experiences.id))
         .limit(51);
-      const items = rows.slice(0, 50),
-        last = items.at(-1);
+      const items = rows.slice(0, 50), last = items.at(-1);
       return {
         items,
-        nextCursor:
-          rows.length > 50 && last
-            ? {
-                occurredAt: last.version.occurredAt.toISOString(),
-                id: last.experience.id,
-              }
-            : null,
+        nextCursor: rows.length > 50 && last ? { occurredAt: last.version.occurredAt.toISOString(), id: last.experience.id } : null,
       };
     });
+  }
+  async activity(p: Principal, raw: unknown = {}) {
+    const input = activityInput.parse(raw);
+    return this.db.transaction(async (tx) => {
+      const workspace = await this.authorize(tx, p, "experience:read");
+      return readActivity(tx, p.workspaceId, workspace.timezone, input);
+    }, { isolationLevel: "repeatable read" });
+  }
+  async calendar(p: Principal, raw: unknown) {
+    const input = activityInput.parse(raw);
+    if (!input.from || !input.to || input.from.slice(0, 7) !== input.to.slice(0, 7))
+      fail("INVALID_DATE", "日历读取需要同一个月内的起止日期。");
+    return this.db.transaction(async (tx) => {
+      const workspace = await this.authorize(tx, p, "experience:read");
+      return readCalendar(tx, p.workspaceId, workspace.timezone, input);
+    }, { isolationLevel: "repeatable read" });
   }
   async detail(p: Principal, experienceId: string, versionId?: string) {
     z.uuid().parse(experienceId);
